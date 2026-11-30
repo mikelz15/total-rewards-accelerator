@@ -193,10 +193,10 @@ export const DESIGN_PARTNER_FIELDS: readonly DesignPartnerField[] = [
   {
     group: "Success and fit",
     name: "open_to_paid",
-    label: "If not selected, are you open to a paid Design Partnership (about $50K custom build) or a short pilot?",
+    label: "If not selected, are you open to a paid Design Partnership or a short pilot?",
     kind: "select",
     required: true,
-    options: ["Yes", "Maybe", "Free year only"],
+    options: ["Yes", "Maybe", "No"],
   },
   {
     group: "Success and fit",
