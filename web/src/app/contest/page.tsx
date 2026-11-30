@@ -5,7 +5,7 @@ import { DesignPartnerForm } from "@/components/DesignPartnerForm";
 export const metadata: Metadata = {
   title: "Design Partner Year · Total Rewards Accelerator",
   description:
-    "Official rules for the Design Partner Year: one year free + up to 5 licenses for 3 companies. Applications open December 1, 2026. Winners announced January 2, 2027.",
+    "Design Partner Year from Total Rewards Accelerator. Applications open December 1, 2026. Winners announced January 2, 2027.",
 };
 
 export default function ContestPage() {
@@ -14,7 +14,12 @@ export default function ContestPage() {
       <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
         Design Partner Year
       </h1>
-      <p className="mt-1 text-sm leading-relaxed text-slate-500">Applications open December 1, 2026. Applications close December 31, 2026. Winners are announced January 2, 2027.</p>
+      <p className="mt-1 text-sm leading-relaxed text-slate-500">
+        Applications open December 1, 2026. Applications close December 31, 2026. Winners are announced January 2, 2027.{" "}
+        <Link href="#official-rules" className="font-medium text-teal-700 hover:underline">
+          Official Rules (Draft)
+        </Link>
+      </p>
 
       <figure className="mt-8">
         <video
@@ -28,22 +33,12 @@ export default function ContestPage() {
         <figcaption className="mt-2 text-sm text-slate-500">What TRA does, in about 70 seconds.</figcaption>
       </figure>
 
-      <figure className="mt-8">
-        <video
-          className="w-full rounded-xl border border-slate-200 shadow-sm"
-          controls
-          preload="metadata"
-          playsInline
-          src="/contest-clip.mp4"
-        />
-        <figcaption className="mt-2 text-sm text-slate-500">The Design Partner Year, explained.</figcaption>
-      </figure>
-
       <div className="mt-12 space-y-10 text-lg leading-relaxed text-slate-700">
         <section>
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">The offer</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">The program</h2>
           <p className="mt-2">
-            Three companies will receive one year of Total Rewards Accelerator free, with up to 5 licenses each.
+            Selected companies will be recognized as Design Partners and invited to participate in the program.
+            Recognition as a Design Partner and related program participation only. No cash prize or other prize of material value.
             This is a selective program, not a raffle. Applications open December 1, 2026. Applications close December 31, 2026. Winners are announced January 2, 2027.
           </p>
         </section>
@@ -84,15 +79,6 @@ export default function ContestPage() {
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">After the free year</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5">
-            <li>Renewal conversation at Full Suite pricing ($499/mo or $4,990/yr). No auto-renewal without a signed agreement.</li>
-            <li>A 60-day renewal review that compares results to the success measure you named in your application</li>
-            <li>First access to a Design Partnership (custom system starting around $50,000) for teams that want a build fitted to their grades, rules, and data</li>
-          </ul>
-        </section>
-
-        <section>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Selection and non-winners</h2>
           <p className="mt-2">
             Selection is based on fit, specificity of the time-savings plan, willingness to contribute feedback and a case study, and overall readiness. Top-scoring applicants who do not win are offered a paid pilot or Design Partnership conversation. Everyone else receives continued access to the demo and updates.
@@ -102,14 +88,97 @@ export default function ContestPage() {
         <section>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Design Partnership (available now)</h2>
           <p className="mt-2">
-            The Design Partnership (starting at $50,000) is a custom build: a version of Total Rewards Accelerator configured to your workflows and scenarios, integrated into your HRIS and HCM platforms. Projects run three to six months — organizations with 10,000 or more employees should plan on six — and most of that time goes to the work that makes the system stick: your workflows and processes, documented and approved across every persona and stakeholder. That front-loaded alignment is what makes the build-out itself quick.
+            The Design Partnership is a custom build: a version of Total Rewards Accelerator configured to your workflows and scenarios, integrated into your HRIS and HCM platforms. Projects run three to six months — organizations with 10,000 or more employees should plan on six — and most of that time goes to the work that makes the system stick: your workflows and processes, documented and approved across every persona and stakeholder. That front-loaded alignment is what makes the build-out itself quick.
           </p>
         </section>
 
         <section>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Fine print</h2>
           <p className="mt-2">
-            Licenses are for the Full Suite unless otherwise agreed. TRA outputs are decision support; you remain responsible for pay decisions and compliance. The program may be modified or canceled before applications open. Official rules are as published on this page. Questions: use the contact path shown in the product or LinkedIn.
+            TRA outputs are decision support; you remain responsible for pay decisions and compliance. Official rules are in the{" "}
+            <Link href="#official-rules" className="font-medium text-teal-700 hover:underline">
+              Official Rules (Draft)
+            </Link>{" "}
+            section on this page. Questions: use the contact path shown in the product or LinkedIn.
+          </p>
+        </section>
+
+        <section id="official-rules" className="scroll-mt-8">
+          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Official Rules (Draft)</h2>
+          <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-base font-medium text-amber-950">
+            Draft — pending attorney review.
+          </p>
+          <p className="mt-6 font-semibold text-slate-900">
+            NO PURCHASE NECESSARY. A purchase does not improve chances of selection.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">1. Sponsor</h3>
+          <p className="mt-2">
+            This program is sponsored by Michael Lopez, operating as Total Rewards Accelerator, 1346 S Eliot St, Denver, CO 80219 (the “Sponsor”).
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">2. Eligibility</h3>
+          <p className="mt-2">
+            The program is open only to legal residents of the 50 United States and the District of Columbia who are 18 years of age or older at the time of entry. Employees of the Sponsor and its affiliates, and their immediate family members and household members, are not eligible. Void where prohibited.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">3. Entry period</h3>
+          <p className="mt-2">
+            Applications open on December 1, 2026, and close on December 31, 2026, at 11:59 PM Mountain Time. Winners are selected and announced on January 2, 2027.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">4. How to enter</h3>
+          <p className="mt-2">
+            Entry is through the application form on this page during the entry period. Incomplete, late, or automated entries may be rejected. NO PURCHASE NECESSARY. A purchase does not improve chances of selection.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">5. Prize</h3>
+          <p className="mt-2">
+            Recognition as a Design Partner and related program participation only. No cash prize or other prize of material value.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">6. Selection and notification</h3>
+          <p className="mt-2">
+            The Sponsor selects participants at its discretion based on fit with the program. The Sponsor’s decisions are final in all matters relating to this program. Winners are notified by email at the address provided on the entry form. If a selected participant does not respond within seven (7) days of the Sponsor’s notification, or is found to be ineligible, the Sponsor may select an alternate.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">7. Tax</h3>
+          <p className="mt-2">
+            Because there is no prize of material value, no tax consequences are expected for winners. Participants are responsible for any taxes that do apply.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">8. Release and limitation of liability</h3>
+          <p className="mt-2">
+            By entering, you release the Sponsor and its officers, employees, and agents from any claims, losses, or damages arising out of or relating to this program or your participation in it, to the fullest extent permitted by law. The Sponsor is not responsible for lost, late, incomplete, or misdirected entries, or for technical failures or other circumstances beyond its reasonable control.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">9. Publicity</h3>
+          <p className="mt-2">
+            By entering, you consent to the Sponsor’s use of your name, company name, and likeness for program promotion, where allowed by law, without further compensation.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">10. Right to cancel or modify</h3>
+          <p className="mt-2">
+            The Sponsor may cancel, suspend, or modify the program if fraud, technical failures, or other circumstances beyond its reasonable control corrupt the administration, security, or proper conduct of the program.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">11. Privacy</h3>
+          <p className="mt-2">
+            Information you submit with your entry is handled as described in the site{" "}
+            <Link href="/privacy" className="font-medium text-teal-700 hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">12. Governing law</h3>
+          <p className="mt-2">
+            These Official Rules are governed by the laws of the State of Colorado, without regard to conflict-of-law rules. Except where prohibited, any dispute arising out of this program will be resolved in the state or federal courts located in Colorado.
+          </p>
+
+          <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">13. Official Rules and winners list</h3>
+          <p className="mt-2">
+            To request a copy of these Official Rules or a list of winners (available after January 2, 2027), contact the Sponsor at 1346 S Eliot St, Denver, CO 80219.
           </p>
         </section>
       </div>
