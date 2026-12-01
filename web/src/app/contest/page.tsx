@@ -124,7 +124,7 @@ export default function ContestPage() {
 
           <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">3. Entry period</h3>
           <p className="mt-2">
-            Applications open on December 1, 2026, and close on December 31, 2026, at 11:59 PM Mountain Time. Winners are selected and announced on January 2, 2027.
+            Applications open on December 1, 2026, and close on December 31, 2026, at 11:59 PM Mountain Time. Winners are selected and announced on January 2, 2027. Early submissions received before December 1, 2026 are saved as early interest only and will be treated as official applications once the entry period opens on December 1.
           </p>
 
           <h3 className="mt-8 text-xl font-semibold tracking-tight text-slate-900">4. How to enter</h3>
