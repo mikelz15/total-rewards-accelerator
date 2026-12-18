@@ -10,7 +10,16 @@ const DEMO_COOKIE = "tra_demo_auth";
  */
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const { response, user, configured } = await updateSession(request);
+  const { response, user, configured, authError } = await updateSession(request);
+
+  // Supabase auth unreachable (timeout / network / 5xx): never hang or
+  // 504. Public routes fall through as signed out so an auth outage
+  // cannot take the public site down. /app/* keeps the fail-safe below:
+  // user is null there, so it redirects to /login like any signed-out
+  // visit once Supabase answers again.
+  if (authError && !pathname.startsWith("/app")) {
+    return NextResponse.next({ request });
+  }
 
   // SaaS app shell
   if (pathname.startsWith("/app")) {
