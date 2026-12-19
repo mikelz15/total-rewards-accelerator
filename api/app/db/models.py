@@ -195,3 +195,13 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="none")
     modules_json: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StripeEvent(Base):
+    """Processed Stripe webhook events, keyed by Stripe event id for replay safety."""
+
+    __tablename__ = "stripe_events"
+
+    event_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

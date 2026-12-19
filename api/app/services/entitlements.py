@@ -13,6 +13,24 @@ PAID_PLANS = frozenset({"starter", "suite", "pilot"})
 
 ALL_MODULES: Set[str] = set(MODULES)
 
+# Values allowed by organizations.plan / organizations_plan_check.
+# Keep in sync with migration 013 and session.allow_trial_plan().
+ORG_PLAN_CHECK = (
+    "demo",
+    "pilot",
+    "starter",
+    "suite",
+    "trial",
+    "cleaner",
+    "equity",
+    "tracker",
+    "closer",
+    "cleaner_equity",
+    "ta_pack",
+    "none",
+    "suspended",
+)
+
 # Org commercial access by plan code
 PLAN_MODULES: Dict[str, Set[str]] = {
     "trial": set(ALL_MODULES),

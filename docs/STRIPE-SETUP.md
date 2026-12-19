@@ -29,7 +29,7 @@ export STRIPE_SECRET_KEY='sk_test_...'   # paste your key
 python3 scripts/setup-stripe-products.py
 ```
 
-Creates monthly prices (USD):
+Creates monthly prices (USD). Re-running the script reuses existing products and prices tagged with metadata `tra_product` instead of creating duplicates:
 
 | Product | Default price |
 |---------|----------------|
@@ -81,6 +81,10 @@ curl -s https://tra-api-starter.onrender.com/health | python3 -m json.tool
 
 Then: sign in as **org owner** → `/app/billing` → **Start free trial** (test card `4242 4242 4242 4242` in Test mode).
 
+Checkout `success_url` and `cancel_url` must stay on the `PUBLIC_WEB_URL` origin (localhost / 127.0.0.1 are allowed for local dev).
+
+Apply `api/app/db/migrations/013_billing_plans_stripe_events.sql` in the Supabase SQL editor when you are ready. It widens `organizations_plan_check` so single-module plans can activate, and adds `stripe_events` so webhook retries are ignored. The API also widens the plan check and creates `stripe_events` on webhook handling if that file has not been run yet.
+
 ### Launch promo — first 30 days free
 Checkout passes `trial_period_days` from env (default **30**):
 
@@ -94,7 +98,7 @@ STRIPE_TRIAL_DAYS=30
 
 ### 6. Go live
 1. Stripe toggle **Live mode**  
-2. Re-run script with `sk_live_…`  
+2. Re-run script with `sk_live_…` (safe to re-run; existing live products/prices tagged `tra_product` are reused)  
 3. New live webhook + live price IDs on Render  
 4. Activate payments / business details in Stripe  
 
@@ -102,5 +106,5 @@ STRIPE_TRIAL_DAYS=30
 ---
 
 ## Customer portal
-After first successful checkout, **Manage payment method** uses Stripe Customer Portal.  
+After first successful checkout, **Manage payment method** opens the Stripe Customer Portal for full subscription management: cancel, update the payment method, and review invoices.  
 Enable in Stripe → Settings → **Billing** → Customer portal (allow cancel / update payment method).
