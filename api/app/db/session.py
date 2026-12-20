@@ -17,6 +17,7 @@ _SessionLocal: Optional[sessionmaker] = None
 _composite_applied = False
 _trial_plan_ready = False
 _seat_roles_ready = False
+_stripe_events_ready = False
 SEAT_ROLES = ("owner", "admin", "member", "ta", "hrbp", "executive", "viewer")
 _composite_meta: dict = {
     "tra_saas_json_present": False,
@@ -141,11 +142,19 @@ def use_ipv4_pooler(url: str) -> str:
 
 
 def allow_trial_plan(session: Session) -> None:
-    """The live check allows demo, pilot, starter, and suite. First login writes trial."""
+    """Widen organizations_plan_check so Stripe and admin plan codes can be stored.
+
+    001/004 allowed demo, pilot, starter, suite, and trial. Checkout writes
+    single-module plans (cleaner, equity, tracker, closer) and admin can grant
+    pack plans (cleaner_equity, ta_pack). First login and the Stripe webhook
+    apply this so a database that has not run migration 013 still catches up.
+    """
     global _trial_plan_ready
     if _trial_plan_ready:
         return
     from sqlalchemy import text
+
+    from app.services.entitlements import ORG_PLAN_CHECK
 
     definition = session.execute(
         text(
@@ -153,16 +162,44 @@ def allow_trial_plan(session: Session) -> None:
             "WHERE conname = 'organizations_plan_check'"
         )
     ).scalar()
-    if definition and "trial" in definition:
+    if definition and all(plan in definition for plan in ORG_PLAN_CHECK):
         _trial_plan_ready = True
         return
+    allowed = ", ".join(f"'{plan}'" for plan in ORG_PLAN_CHECK)
     session.execute(text("ALTER TABLE organizations DROP CONSTRAINT IF EXISTS organizations_plan_check"))
     session.execute(
         text(
             "ALTER TABLE organizations ADD CONSTRAINT organizations_plan_check "
-            "CHECK (plan IN ('demo', 'pilot', 'starter', 'suite', 'trial'))"
+            f"CHECK (plan IN ({allowed}))"
         )
     )
+    _trial_plan_ready = True
+
+
+def ensure_stripe_events(session: Session) -> None:
+    """Create stripe_events if migration 013 has not been applied yet."""
+    global _stripe_events_ready
+    if _stripe_events_ready:
+        return
+    from sqlalchemy import text
+
+    session.execute(
+        text(
+            "CREATE TABLE IF NOT EXISTS stripe_events ("
+            "event_id TEXT PRIMARY KEY, "
+            "event_type TEXT NOT NULL, "
+            "processed_at TIMESTAMPTZ NOT NULL DEFAULT now()"
+            ")"
+        )
+    )
+    tra_app = session.execute(
+        text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tra_app')")
+    ).scalar()
+    if tra_app:
+        session.execute(
+            text("GRANT SELECT, INSERT, UPDATE, DELETE ON stripe_events TO tra_app")
+        )
+    _stripe_events_ready = True
 
 
 def allow_seat_roles(session: Session) -> None:

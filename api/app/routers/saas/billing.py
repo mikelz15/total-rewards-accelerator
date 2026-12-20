@@ -5,18 +5,22 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.auth.deps import CurrentUser, ensure_user_org, get_current_user
-from app.db.models import Subscription
-from app.db.session import bind_rls, get_session
+from app.db.models import Organization, StripeEvent, Subscription
+from app.db.session import allow_trial_plan, bind_rls, ensure_stripe_events, get_session
 from app.services.access import perms_for, require_billing_admin
 from app.services.entitlements import catalog, owner_may_add_license
 
 router = APIRouter(prefix="/api/v1/billing", tags=["saas-billing"])
+
+_LOCAL_REDIRECT_HOSTS = frozenset({"localhost", "127.0.0.1"})
+_DEFAULT_PUBLIC_WEB_URL = "https://totalrewardsaccelerator.com"
 
 
 class CheckoutBody(BaseModel):
@@ -72,12 +76,84 @@ def _trial_days() -> int:
     return max(0, min(days, 90))
 
 
+def _public_web_url() -> str:
+    return os.environ.get("PUBLIC_WEB_URL", _DEFAULT_PUBLIC_WEB_URL).rstrip("/")
+
+
+def _origin_key(parsed) -> tuple[str, str, Optional[int]]:
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    port = parsed.port
+    if port is None:
+        if scheme == "https":
+            port = 443
+        elif scheme == "http":
+            port = 80
+    return scheme, host, port
+
+
+def redirect_url_allowed(url: Optional[str], public_web_url: Optional[str] = None) -> bool:
+    """Accept checkout redirects only on PUBLIC_WEB_URL, or localhost for local dev."""
+    if not url or not isinstance(url, str):
+        return False
+    raw = url.strip()
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    if parsed.username or parsed.password:
+        return False
+    host = parsed.hostname.lower()
+    if host in _LOCAL_REDIRECT_HOSTS:
+        return True
+    site = (public_web_url or _public_web_url()).rstrip("/")
+    allowed = urlparse(site if "://" in site else f"https://{site}")
+    if not allowed.hostname:
+        return False
+    return _origin_key(parsed) == _origin_key(allowed)
+
+
+def _require_allowed_redirect(url: str, field: str) -> str:
+    if not redirect_url_allowed(url):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"{field} must be on the configured PUBLIC_WEB_URL origin "
+                "(or localhost / 127.0.0.1 for local development)."
+            ),
+        )
+    return url
+
+
+def _had_stripe_subscription(sub: Optional[Subscription]) -> bool:
+    """True once Stripe has created a subscription for this org, including canceled ones."""
+    return bool(sub and (sub.stripe_subscription_id or "").strip())
+
+
+def _event_mapping(event: Any) -> Dict[str, Any]:
+    if isinstance(event, dict):
+        return event
+    to_dict = getattr(event, "to_dict", None)
+    if callable(to_dict):
+        data = to_dict()
+        if isinstance(data, dict):
+            return data
+    return {
+        "id": event["id"],
+        "type": event["type"],
+        "data": event["data"],
+    }
+
+
 @router.get("/catalog")
 def billing_catalog() -> Dict[str, Any]:
     trial_days = _trial_days()
     items = []
     for c in catalog():
-        pid = _price_id(c["id"]) if c["id"] != "suite" or True else None
         items.append(
             {
                 **{k: v for k, v in c.items() if k != "stripe_price_env"},
@@ -146,6 +222,15 @@ def create_checkout(body: CheckoutBody, user: CurrentUser = Depends(get_current_
                 f"price env for “{body.product}”, or ask platform admin to grant a plan."
             ),
         )
+    site = _public_web_url()
+    success = _require_allowed_redirect(
+        body.success_url or f"{site}/app/billing?checkout=success",
+        "success_url",
+    )
+    cancel = _require_allowed_redirect(
+        body.cancel_url or f"{site}/app/billing?checkout=cancel",
+        "cancel_url",
+    )
     with get_session() as session:
         ctx = ensure_user_org(session, user)
         require_billing_admin(ctx.membership.role)
@@ -168,10 +253,10 @@ def create_checkout(body: CheckoutBody, user: CurrentUser = Depends(get_current_
             sub.stripe_customer_id = customer_id
             session.flush()
 
-        site = os.environ.get("PUBLIC_WEB_URL", "https://totalrewardsaccelerator.com").rstrip("/")
-        success = body.success_url or f"{site}/app/billing?checkout=success"
-        cancel = body.cancel_url or f"{site}/app/billing?checkout=cancel"
-        trial_days = _trial_days()
+        configured_trial_days = _trial_days()
+        # A workspace that already completed Stripe Checkout does not get a second free trial.
+        offer_trial = configured_trial_days > 0 and not _had_stripe_subscription(sub)
+        trial_days = configured_trial_days if offer_trial else 0
         sub_data: Dict[str, Any] = {
             "metadata": {
                 "org_id": str(ctx.org.id),
@@ -179,7 +264,7 @@ def create_checkout(body: CheckoutBody, user: CurrentUser = Depends(get_current_
                 "plan": _plan_for_product(body.product),
             }
         }
-        if trial_days > 0:
+        if offer_trial:
             sub_data["trial_period_days"] = trial_days
         session_obj = stripe.checkout.Session.create(
             mode="subscription",
@@ -214,14 +299,93 @@ def customer_portal(user: CurrentUser = Depends(get_current_user)) -> Dict[str, 
         sub = session.scalar(select(Subscription).where(Subscription.org_id == ctx.org.id))
         if not sub or not sub.stripe_customer_id:
             raise HTTPException(status_code=400, detail="No Stripe customer for this org yet.")
-        site = os.environ.get("PUBLIC_WEB_URL", "https://totalrewardsaccelerator.com").rstrip("/")
+        site = _public_web_url()
+        # Full Customer Portal: cancel, update payment method, and manage the subscription.
         portal = stripe.billing_portal.Session.create(
             customer=sub.stripe_customer_id,
             return_url=f"{site}/app/billing",
-            # Payment method only. The default portal can change the subscription.
-            flow_data={"type": "payment_method_update"},
         )
         return {"url": portal["url"]}
+
+
+def _apply_checkout_completed(session, data: Dict[str, Any]) -> None:
+    org_id = (data.get("metadata") or {}).get("org_id")
+    plan = (data.get("metadata") or {}).get("plan") or "suite"
+    product = (data.get("metadata") or {}).get("product")
+    if not org_id:
+        return
+    from uuid import UUID
+
+    org = session.get(Organization, UUID(org_id))
+    if not org:
+        return
+    org.plan = plan
+    org.access_until = None
+    sub = session.scalar(select(Subscription).where(Subscription.org_id == org.id))
+    if not sub:
+        sub = Subscription(org_id=org.id)
+        session.add(sub)
+    trial_meta = (data.get("metadata") or {}).get("trial_days")
+    try:
+        trial_n = int(trial_meta) if trial_meta is not None else _trial_days()
+    except ValueError:
+        trial_n = _trial_days()
+    sub.status = "trialing" if trial_n > 0 else "active"
+    sub.stripe_customer_id = data.get("customer") or sub.stripe_customer_id
+    sub.stripe_subscription_id = data.get("subscription") or sub.stripe_subscription_id
+    if product == "suite":
+        sub.modules_json = ["cleaner", "equity", "tracker", "closer"]
+        org.entitlements_json = None
+        org.plan = "suite"
+    elif product:
+        sub.modules_json = [product]
+        org.entitlements_json = [product]
+        org.plan = product
+
+
+def _downgrade_canceled_org(session, sub: Subscription) -> None:
+    sub_org = session.get(Organization, sub.org_id)
+    if sub_org:
+        sub_org.plan = "trial"
+        sub_org.access_until = datetime.now(timezone.utc)
+        sub_org.entitlements_json = None
+
+
+def _apply_subscription_ended(session, data: Dict[str, Any], etype: str) -> None:
+    sub_id = data.get("id")
+    sub = session.scalar(select(Subscription).where(Subscription.stripe_subscription_id == sub_id))
+    if not sub:
+        return
+    sub.status = "canceled" if "deleted" in etype else "paused"
+    _downgrade_canceled_org(session, sub)
+
+
+def _apply_subscription_updated(session, data: Dict[str, Any]) -> None:
+    sub_id = data.get("id")
+    status = data.get("status") or "active"
+    sub = session.scalar(select(Subscription).where(Subscription.stripe_subscription_id == sub_id))
+    if not sub:
+        return
+    sub.status = status
+    meta = data.get("metadata") or {}
+    plan = meta.get("plan")
+    product = meta.get("product")
+    if plan or product:
+        org = session.get(Organization, sub.org_id)
+        if org and status in ("active", "trialing"):
+            org.access_until = None
+            if plan:
+                org.plan = plan
+            if product == "suite":
+                org.entitlements_json = None
+                sub.modules_json = ["cleaner", "equity", "tracker", "closer"]
+                org.plan = "suite"
+            elif product:
+                org.plan = product
+                org.entitlements_json = [product]
+                sub.modules_json = [product]
+    if status in ("canceled", "unpaid", "incomplete_expired"):
+        _downgrade_canceled_org(session, sub)
 
 
 @router.post("/webhook")
@@ -237,96 +401,29 @@ async def stripe_webhook(request: Request) -> Dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"Webhook error: {exc}") from exc
 
-    etype = event["type"]
-    data = event["data"]["object"]
+    mapped = _event_mapping(event)
+    etype = mapped["type"]
+    data = mapped["data"]["object"]
+    event_id = str(mapped.get("id") or "")
 
     with get_session() as session:
         # Signature already verified. Platform scope so the webhook can update any org.
         bind_rls(session, platform_admin=True)
+        allow_trial_plan(session)
+        ensure_stripe_events(session)
+        if event_id:
+            existing = session.get(StripeEvent, event_id)
+            if existing:
+                return {"received": True, "duplicate": True}
+            session.add(StripeEvent(event_id=event_id, event_type=etype))
+            session.flush()
         if etype == "checkout.session.completed":
-            org_id = (data.get("metadata") or {}).get("org_id")
-            plan = (data.get("metadata") or {}).get("plan") or "suite"
-            product = (data.get("metadata") or {}).get("product")
-            if org_id:
-                from uuid import UUID
-
-                from app.db.models import Organization
-
-                org = session.get(Organization, UUID(org_id))
-                if org:
-                    org.plan = plan
-                    org.access_until = None
-                    sub = session.scalar(
-                        select(Subscription).where(Subscription.org_id == org.id)
-                    )
-                    if not sub:
-                        sub = Subscription(org_id=org.id)
-                        session.add(sub)
-                    # Launch promo / Stripe trial → unlock modules while status is trialing
-                    trial_meta = (data.get("metadata") or {}).get("trial_days")
-                    try:
-                        trial_n = int(trial_meta) if trial_meta is not None else _trial_days()
-                    except ValueError:
-                        trial_n = _trial_days()
-                    sub.status = "trialing" if trial_n > 0 else "active"
-                    sub.stripe_customer_id = data.get("customer") or sub.stripe_customer_id
-                    sub.stripe_subscription_id = data.get("subscription") or sub.stripe_subscription_id
-                    if product == "suite":
-                        sub.modules_json = ["cleaner", "equity", "tracker", "closer"]
-                        org.entitlements_json = None
-                    elif product:
-                        sub.modules_json = [product]
-                        org.entitlements_json = [product]
-                        org.plan = product
+            _apply_checkout_completed(session, data)
         elif etype in (
             "customer.subscription.deleted",
             "customer.subscription.paused",
         ):
-            sub_id = data.get("id")
-            sub = session.scalar(
-                select(Subscription).where(Subscription.stripe_subscription_id == sub_id)
-            )
-            if sub:
-                sub.status = "canceled" if "deleted" in etype else "paused"
-                from app.db.models import Organization
-
-                org = session.get(Organization, sub.org_id)
-                if org:
-                    org.plan = "trial"
-                    org.access_until = datetime.now(timezone.utc)
-                    org.entitlements_json = None
+            _apply_subscription_ended(session, data, etype)
         elif etype == "customer.subscription.updated":
-            sub_id = data.get("id")
-            status = data.get("status") or "active"
-            sub = session.scalar(
-                select(Subscription).where(Subscription.stripe_subscription_id == sub_id)
-            )
-            if sub:
-                sub.status = status
-                meta = data.get("metadata") or {}
-                plan = meta.get("plan")
-                product = meta.get("product")
-                if plan or product:
-                    from app.db.models import Organization
-
-                    org = session.get(Organization, sub.org_id)
-                    if org and status in ("active", "trialing"):
-                        org.access_until = None
-                        if plan:
-                            org.plan = plan
-                        if product == "suite":
-                            org.entitlements_json = None
-                            sub.modules_json = ["cleaner", "equity", "tracker", "closer"]
-                        elif product:
-                            org.plan = product
-                            org.entitlements_json = [product]
-                            sub.modules_json = [product]
-                if status in ("canceled", "unpaid", "incomplete_expired"):
-                    from app.db.models import Organization
-
-                    org = session.get(Organization, sub.org_id)
-                    if org:
-                        org.plan = "trial"
-                        org.access_until = datetime.now(timezone.utc)
-                        org.entitlements_json = None
+            _apply_subscription_updated(session, data)
     return {"received": True}
