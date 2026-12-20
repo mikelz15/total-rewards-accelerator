@@ -1,0 +1,4 @@
+# Test-only dependencies. Runtime stays in requirements.txt.
+-r requirements.txt
+httpx>=0.27.0
+pytest>=8.0.0
