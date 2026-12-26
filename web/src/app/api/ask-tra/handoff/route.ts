@@ -6,6 +6,8 @@ import { visitorKey } from "@/lib/ask-tra/guardrails";
 import { getStore, monthKey } from "@/lib/ask-tra/store";
 import { deliverHandoff } from "@/lib/ask-tra/mailer";
 
+export const runtime = "edge";
+
 /**
  * "Talk to Mike" handoff.
  *

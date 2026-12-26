@@ -12,6 +12,8 @@ import { budgetStatus, getStore, monthKey } from "@/lib/ask-tra/store";
 import { sendOpsAlert } from "@/lib/ask-tra/mailer";
 import { systemPrompt } from "@/lib/ask-tra/prompt";
 
+export const runtime = "edge";
+
 /**
  * Ask TRA — public chat endpoint.
  *

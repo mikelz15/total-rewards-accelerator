@@ -5,6 +5,8 @@ import { cleanUtm, HONEYPOT_FIELD, submissionStatus, validateApplication } from 
 import { getDesignPartnerStore } from "@/lib/design-partner/store";
 import { sendApplicantConfirmation, sendReviewerCopy } from "@/lib/design-partner/mailer";
 
+export const runtime = "edge";
+
 /**
  * Design Partner Year application (form on /contest).
  *

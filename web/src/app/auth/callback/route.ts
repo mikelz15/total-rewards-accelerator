@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { safeNext } from "@/lib/auth-link";
 
+export const runtime = "edge";
+
 /**
  * Email links land here.
  * PKCE arrives as ?code= and the session cookie has to ride on the redirect.
