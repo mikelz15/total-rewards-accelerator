@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash } from "crypto";
 import { DEFAULT_PRICE, MODEL_PRICES } from "./config";
 
 /**
