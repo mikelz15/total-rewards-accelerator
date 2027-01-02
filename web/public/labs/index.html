@@ -245,7 +245,7 @@
       <div class="mark">TRA<span class="bar"></span></div>
       <div class="full">Total Rewards Accelerator</div>
     </div>
-    <div class="eyebrow"><span class="sq"></span>AI Training Lane — In Build</div>
+    <div class="eyebrow"><span class="sq"></span>AI Training Lane — Live January 2, 2027</div>
   </header>
 
   <main>
@@ -260,7 +260,7 @@
       <div class="countdown" role="timer" aria-label="Countdown to the live date, January 2, 2027">
         <div class="cd-label"><span class="amberbar"></span><span id="cd-label-text">Live — January 2, 2027</span></div>
         <div class="cd-blocks">
-          <div class="cd-block"><span class="cd-num" id="cd-d">15</span><span class="cd-unit">Days</span></div>
+          <div class="cd-block"><span class="cd-num" id="cd-d">00</span><span class="cd-unit">Days</span></div>
           <span class="cd-sep">:</span>
           <div class="cd-block"><span class="cd-num" id="cd-h">05</span><span class="cd-unit">Hours</span></div>
           <span class="cd-sep">:</span>
@@ -284,7 +284,7 @@
         <button type="submit">Notify Me</button>
       </form>
       <p class="capture-note" id="wl-note" role="status" hidden></p>
-      <div class="status"><span class="dot"></span>Day 9 of 14 · In build</div>
+      <div class="status"><span class="dot"></span><span id="lane-status">Launching January 2, 2027</span></div>
     </section>
 
     <section aria-label="Build log">
@@ -348,7 +348,8 @@ document.getElementById('wl-form').addEventListener('submit', function (e) {
     h: document.getElementById('cd-h'),
     m: document.getElementById('cd-m'),
     s: document.getElementById('cd-s'),
-    label: document.getElementById('cd-label-text')
+    label: document.getElementById('cd-label-text'),
+    status: document.getElementById('lane-status')
   };
   if (!el.d || !el.h || !el.m || !el.s) return;
 
@@ -389,6 +390,7 @@ document.getElementById('wl-form').addEventListener('submit', function (e) {
       el.m.textContent = '00';
       el.s.textContent = '00';
       if (el.label) el.label.textContent = 'Live';
+      if (el.status) el.status.textContent = 'Live — January 2, 2027';
       return false;
     }
     var sec = Math.floor(left / 1000);
